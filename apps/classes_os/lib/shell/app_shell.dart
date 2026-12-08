@@ -205,7 +205,20 @@ class _AppShellState extends State<AppShell> {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     final asDesk = _cfg.role.isDesk && wide && !_forcePhone;
 
-    return CallbackShortcuts(
+    // The top bar is ink-coloured in both themes, so status bar icons stay
+    // light. The system navigation bar is transparent (edge-to-edge); its
+    // buttons follow the theme.
+    final overlay = SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      statusBarBrightness: Brightness.dark,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness:
+          widget.isDark ? Brightness.light : Brightness.dark,
+    );
+
+    final shell = CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyK, control: true): _openPalette,
         const SingleActivator(LogicalKeyboardKey.keyK, meta: true): _openPalette,
@@ -228,13 +241,22 @@ class _AppShellState extends State<AppShell> {
                 onPalette: wide && !_live ? _openPalette : null,
               ),
               Expanded(
-                child: asDesk ? _desk() : _phone(wide),
+                // Keep content clear of display cutouts and side/bottom system
+                // bars. On a phone the layout handles the bottom inset itself
+                // so the list can still scroll behind the navigation bar.
+                child: SafeArea(
+                  top: false,
+                  bottom: wide,
+                  child: asDesk ? _desk() : _phone(wide),
+                ),
               ),
             ],
           ),
         ),
       ),
     );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(value: overlay, child: shell);
   }
 
   void _openPalette() => showCommandPalette(context, onPick: _goto);
@@ -347,10 +369,14 @@ class _AppShellState extends State<AppShell> {
         boxShadow: wide ? Shadows.three(context.brightness) : null,
       ),
       clipBehavior: wide ? Clip.antiAlias : Clip.none,
-      child: _phoneBody(),
+      child: _phoneBody(bottomInset: 0),
     );
 
-    if (!wide) return SizedBox(width: double.infinity, child: _phoneBody());
+    if (!wide) {
+      // Height of the system navigation bar (3-button or gesture handle).
+      final inset = MediaQuery.paddingOf(context).bottom;
+      return SizedBox(width: double.infinity, child: _phoneBody(bottomInset: inset));
+    }
     return Center(
       child: Padding(
         padding: const EdgeInsets.only(top: 16),
@@ -359,7 +385,9 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  Widget _phoneBody() {
+  /// [bottomInset] is the system navigation bar's height: the floating nav,
+  /// the FAB and the end of the list sit above it instead of behind it.
+  Widget _phoneBody({required double bottomInset}) {
     final c = context.c;
     final header = _store != null ? liveHeader(_store!, _role, _child) : _cfg.header;
     final hasNav = _cfg.tabs.isNotEmpty;
@@ -412,7 +440,8 @@ class _AppShellState extends State<AppShell> {
                   },
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: EdgeInsets.fromLTRB(14, 12, 14, hasNav ? 104 : 24),
+                    padding: EdgeInsets.fromLTRB(
+                        14, 12, 14, (hasNav ? 104 : 24) + bottomInset),
                     children: [_screen()],
                   ),
                 ),
@@ -423,14 +452,14 @@ class _AppShellState extends State<AppShell> {
         if (quick.isNotEmpty)
           Positioned(
             right: 18,
-            bottom: hasNav ? 88 : 24,
+            bottom: (hasNav ? 88 : 24) + bottomInset,
             child: _Fab(onTap: () => showQuickActions(context, quick)),
           ),
         if (hasNav)
           Positioned(
             left: 12,
             right: 12,
-            bottom: 12,
+            bottom: 12 + bottomInset,
             child: _BottomNav(
               tabs: _cfg.tabs,
               current: _tab,
@@ -488,10 +517,11 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.c;
+    final safe = MediaQuery.paddingOf(context);
     return Container(
       color: c.ink,
       padding: EdgeInsets.fromLTRB(
-          14, MediaQuery.paddingOf(context).top + 9, 14, 9),
+          14 + safe.left, safe.top + 9, 14 + safe.right, 9),
       child: Row(
         children: [
           RichText(
@@ -673,7 +703,8 @@ class _BottomNav extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, box) {
-        final slot = (box.maxWidth - 10) / tabs.length;
+        // 5 px padding + 1 px border on each side.
+        final slot = (box.maxWidth - 12) / tabs.length;
         return Container(
           padding: const EdgeInsets.all(5),
           decoration: BoxDecoration(

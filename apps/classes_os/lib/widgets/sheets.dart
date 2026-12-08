@@ -51,6 +51,8 @@ Future<T?> showAppSheet<T>({
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
+    // Keeps tall sheets below the status bar and clear of display cutouts.
+    useSafeArea: true,
     backgroundColor: c.surface,
     barrierColor: Colors.black.withOpacity(0.5),
     shape: const RoundedRectangleBorder(
@@ -58,8 +60,11 @@ Future<T?> showAppSheet<T>({
     ),
     builder: (sheetContext) {
       final media = MediaQuery.of(sheetContext);
-      return ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: media.size.height * 0.84),
+      // Lift the sheet above the on-screen keyboard so text fields stay visible.
+      final keyboard = media.viewInsets.bottom;
+      final sheet = ConstrainedBox(
+        constraints: BoxConstraints(
+            maxHeight: (media.size.height - keyboard) * 0.84),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -93,7 +98,10 @@ Future<T?> showAppSheet<T>({
             ),
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                // Without a footer the body is the last thing on the sheet:
+                // keep it above the system navigation bar.
+                padding: EdgeInsets.fromLTRB(
+                    16, 0, 16, footer == null ? media.padding.bottom : 0),
                 child: builder(sheetContext),
               ),
             ),
@@ -109,6 +117,7 @@ Future<T?> showAppSheet<T>({
           ],
         ),
       );
+      return Padding(padding: EdgeInsets.only(bottom: keyboard), child: sheet);
     },
   );
 }
