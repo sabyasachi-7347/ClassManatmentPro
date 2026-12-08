@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 /// Build-time configuration, set with --dart-define:
 ///
-///   DEMO=true            prototype mode: mock data and the role switcher
+///   DEMO=true            prototype mode: mock data, sign in as any role
 ///   USE_EMULATORS=true   local Firebase emulators + API on this machine
 ///   API_URL=https://…    the deployed NestJS API (…/api/v1)
 ///   EMULATOR_HOST=…      host running the emulators/API when testing on a

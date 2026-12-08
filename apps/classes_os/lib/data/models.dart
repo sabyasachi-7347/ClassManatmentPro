@@ -14,7 +14,7 @@ extension RoleLabel on Role {
         Role.teacher => 'Teacher',
         Role.student => 'Student',
         Role.parent => 'Parent',
-        Role.guest => 'Entry',
+        Role.guest => 'Visitor',
       };
 
   /// Admin-style roles get the desktop rail; the rest are phone-first.

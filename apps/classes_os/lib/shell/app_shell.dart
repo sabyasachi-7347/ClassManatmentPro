@@ -17,13 +17,14 @@ import '../widgets/primitives.dart';
 import '../widgets/sheets.dart';
 import 'command_palette.dart';
 import 'nav_config.dart';
+import 'profile_sheet.dart';
 
 /// The shell owns three things: which role is on screen, which tab inside it,
 /// and whether we are drawing a desk or a phone. Everything else is a screen.
 ///
-/// The role switcher in the top bar is a prototype affordance. In production a
-/// user lands on their own role after the membership picker, and the switcher
-/// only appears for the handful of people who genuinely hold two.
+/// The app opens on the public entry page (visitor). The profile button in the
+/// top bar signs in and picks the role to open; for now sign-in goes straight
+/// to that role's module without checking credentials.
 class AppShell extends StatefulWidget {
   final bool isDark;
   final VoidCallback onToggleTheme;
@@ -46,7 +47,7 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  late Role _role = widget.liveRole ?? Role.classesAdmin;
+  late Role _role = widget.liveRole ?? Role.guest;
   late String _tab = kRoles[_role]!.firstTab;
 
   bool get _live => widget.liveRole != null;
@@ -71,6 +72,14 @@ class _AppShellState extends State<AppShell> {
       _tab = kRoles[role]!.firstTab;
     });
     _flashSkeleton();
+  }
+
+  Future<void> _openProfile() async {
+    final picked = await showProfileSheet(context, current: _role);
+    if (picked == null || !mounted || picked == _role) return;
+    _setRole(picked);
+    showToast(context,
+        picked == Role.guest ? 'Signed out' : 'Signed in as ${picked.label}');
   }
 
   void _setTab(String tab) {
@@ -115,7 +124,7 @@ class _AppShellState extends State<AppShell> {
       );
     }
     return switch (_role) {
-      Role.guest => const EntryFlow(),
+      Role.guest => EntryFlow(onSignIn: _openProfile),
       Role.superAdmin => SuperAdminScreen(tab: _tab),
       Role.systemAdmin => SystemAdminScreen(tab: _tab),
       Role.classesAdmin => ClassesAdminScreen(tab: _tab),
@@ -235,7 +244,7 @@ class _AppShellState extends State<AppShell> {
                 isDark: widget.isDark,
                 showDeviceToggle: _cfg.role.isDesk && wide,
                 forcePhone: _forcePhone,
-                onRole: _setRole,
+                onProfile: _live ? null : _openProfile,
                 onToggleTheme: widget.onToggleTheme,
                 onDevice: (phone) => setState(() => _forcePhone = phone),
                 onPalette: wide && !_live ? _openPalette : null,
@@ -479,7 +488,8 @@ class _TopBar extends StatelessWidget {
   final bool isDark;
   final bool showDeviceToggle;
   final bool forcePhone;
-  final ValueChanged<Role> onRole;
+  /// Opens the sign-in / role popup. Null when signed in for real.
+  final VoidCallback? onProfile;
   final VoidCallback onToggleTheme;
   final ValueChanged<bool> onDevice;
   final VoidCallback? onPalette;
@@ -493,7 +503,7 @@ class _TopBar extends StatelessWidget {
     required this.isDark,
     required this.showDeviceToggle,
     required this.forcePhone,
-    required this.onRole,
+    this.onProfile,
     required this.onToggleTheme,
     required this.onDevice,
     this.onPalette,
@@ -542,21 +552,9 @@ class _TopBar extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: live
-                ? Text(role.label,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.body(12, weight: FontWeight.w600, color: Colors.white70))
-                : SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final r in kRoleOrder) ...[
-                          _roleChip(context, r),
-                          const SizedBox(width: 3),
-                        ],
-                      ],
-                    ),
-                  ),
+            child: Text(role == Role.guest ? '' : role.label,
+                overflow: TextOverflow.ellipsis,
+                style: AppType.body(12, weight: FontWeight.w600, color: Colors.white70)),
           ),
           if (onPalette != null) ...[
             const SizedBox(width: 8),
@@ -584,6 +582,10 @@ class _TopBar extends StatelessWidget {
           ],
           const SizedBox(width: 10),
           _iconButton(context, isDark ? '☀' : '☾', onToggleTheme),
+          if (onProfile != null) ...[
+            const SizedBox(width: 8),
+            _profileButton(context),
+          ],
           if (live && onSignOut != null) ...[
             const SizedBox(width: 8),
             InkWell(
@@ -621,26 +623,31 @@ class _TopBar extends StatelessWidget {
     );
   }
 
-  Widget _roleChip(BuildContext context, Role r) {
-    final on = r == role;
-    return InkWell(
-      borderRadius: BorderRadius.circular(999),
-      onTap: () {
-        tick();
-        onRole(r);
-      },
-      child: AnimatedContainer(
-        duration: Motion.fast,
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-        decoration: BoxDecoration(
-          color: on ? Colors.white : Colors.white.withOpacity(0.07),
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Text(
-          r.label,
-          style: AppType.body(11.5,
-              weight: on ? FontWeight.w600 : FontWeight.w400,
-              color: on ? const Color(0xFF0A0C14) : Colors.white.withOpacity(0.62)),
+  /// Person icon for a visitor; the role's initial once signed in.
+  Widget _profileButton(BuildContext context) {
+    final c = context.c;
+    final signedIn = role != Role.guest;
+    return Tooltip(
+      message: signedIn ? 'Account' : 'Sign in',
+      child: InkWell(
+        key: const Key('profile-button'),
+        borderRadius: BorderRadius.circular(999),
+        onTap: () {
+          tick();
+          onProfile!();
+        },
+        child: Container(
+          width: 30,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: signedIn ? c.accent : Colors.white.withOpacity(0.1),
+            shape: BoxShape.circle,
+          ),
+          child: signedIn
+              ? Text(role.label[0],
+                  style: AppType.body(13, weight: FontWeight.w700, color: Colors.white))
+              : const Icon(Icons.person_outline_rounded, size: 18, color: Colors.white),
         ),
       ),
     );

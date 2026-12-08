@@ -8,7 +8,7 @@ It runs in one of two modes:
 | Mode | When | What you get |
 |---|---|---|
 | **Live** | Firebase is configured (or `USE_EMULATORS=true`) | Sign in, and the app opens the one role your account holds, with real data from the NestJS API |
-| **Demo** | `--dart-define=DEMO=true`, or Firebase not configured yet | Mock data and a role switcher across all eight roles. Good for design review |
+| **Demo** | `--dart-define=DEMO=true`, or Firebase not configured yet | Mock data. Opens on the public entry page (visitor); the profile icon in the top bar signs in as any role (no password check yet). Good for design review |
 
 ## What is live
 
