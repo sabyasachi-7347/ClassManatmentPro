@@ -12,7 +12,11 @@ import '../widgets/sheets.dart';
 /// and the lead goes to the system admin who owns that institute. Once a device
 /// has signed in once, later launches skip the directory and open at login.
 class EntryFlow extends StatefulWidget {
-  const EntryFlow({super.key});
+  /// Opens the app's sign-in popup. Without it, "I have an account" falls back
+  /// to the inline login step.
+  final VoidCallback? onSignIn;
+
+  const EntryFlow({super.key, this.onSignIn});
 
   @override
   State<EntryFlow> createState() => _EntryFlowState();
@@ -60,7 +64,7 @@ class _EntryFlowState extends State<EntryFlow> {
               BigButton('I have an account',
                   bg: Colors.white,
                   fg: c.accent,
-                  onPressed: () => _go(_Step.login)),
+                  onPressed: widget.onSignIn ?? () => _go(_Step.login)),
             ],
           ),
         ),

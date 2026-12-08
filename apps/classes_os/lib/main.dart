@@ -14,7 +14,7 @@ import 'shell/app_shell.dart';
 /// * Live (default when Firebase is configured): sign in, and the app opens
 ///   the one role your account holds, with real data from the API.
 /// * Demo (`--dart-define=DEMO=true`, or when Firebase isn't configured yet):
-///   mock data and a role switcher across all eight roles.
+///   mock data; opens as a visitor, the profile icon signs in as any role.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Draw behind the status and navigation bars on every Android version (it is
